@@ -1,5 +1,4 @@
 from rakhsh.core.task import Task, TaskStatus
-from rakhsh.core.orchestrator import Orchestrator
 from rakhsh.security.approval import approve, requires_approval
 
 
@@ -11,6 +10,8 @@ def test_sensitive_actions_require_explicit_approval():
 
 
 def test_task_without_tool_is_not_reported_as_success():
+    from rakhsh.core.orchestrator import Orchestrator
+
     class FakeStore:
         pass
 
@@ -25,6 +26,8 @@ def test_task_without_tool_is_not_reported_as_success():
 
 
 def test_sensitive_task_is_held_until_approved():
+    from rakhsh.core.orchestrator import Orchestrator
+
     class FakeStore:
         pass
 
