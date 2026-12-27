@@ -51,8 +51,8 @@ class Orchestrator:
                 failed = True
                 continue
             if any(dependency.status != TaskStatus.done for dependency in dependencies):
-                task.mark(TaskStatus.skipped, error="dependency not completed")
-                self.store.update_task(task)
+                # Keep the task ready so it can resume after an upstream
+                # approval or retry completes.
                 continue
 
             if task.tool and requires_approval(task.tool):
@@ -102,19 +102,8 @@ class Orchestrator:
 
         await self._run_task(task, explicitly_approved=True)
         self.store.update_task(task)
-        self._execute_following_tasks(task.goal_id)
+        await self._execute_ready_tasks(task.goal_id)
         return self.store.get_task(task_id) or task
-
-    def _execute_following_tasks(self, goal_id: int) -> None:
-        # A later API request can resume remaining work; do not silently run
-        # additional external side effects after a single approval.
-        tasks = self.store.list_tasks(goal_id)
-        if any(task.status == TaskStatus.pending_approval for task in tasks):
-            self._refresh_goal_status(goal_id)
-        elif all(task.status in {TaskStatus.done, TaskStatus.skipped} for task in tasks):
-            self.store.update_goal_status(goal_id, GoalStatus.done)
-        elif any(task.status == TaskStatus.failed for task in tasks):
-            self.store.update_goal_status(goal_id, GoalStatus.failed)
 
     async def _run_task(self, task: Task, explicitly_approved: bool = False) -> None:
         if task.tool and requires_approval(task.tool) and not explicitly_approved:
