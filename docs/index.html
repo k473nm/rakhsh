@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAKHSH — عامل هوش مصنوعی ماژولار</title>
+<meta name="description" content="RAKHSH یک عامل هوش مصنوعی ماژولار با هسته مستقل از مدل‌های زبانی؛ یادگیری عصبی PyTorch، یادگیری محیطی، Scikit-learn و برنامه‌ریزی.">
+<meta name="theme-color" content="#0b1220">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1220;--panel:#111827;--card:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;
+  --accent:#238636;--accent2:#1f6feb;--danger:#da3633;--warn:#d29922;--purple:#8957e5;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Vazirmatn',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;overflow-x:hidden}
+.mono{font-family:'IBM Plex Mono',monospace}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.util{border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
+.util-in{display:flex;justify-content:space-between;padding:8px 0;gap:12px;flex-wrap:wrap}
+.util-status i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-inline-start:6px;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+header.hero{padding:0 0 60px;border-bottom:1px solid var(--border);position:relative}
+.nav{display:flex;justify-content:space-between;align-items:center;padding:20px 0;gap:16px}
+.logo{font-size:20px;font-weight:800;letter-spacing:-.5px}
+.logo em{color:var(--accent);font-style:normal;margin-inline-start:4px}
+.links{display:flex;gap:18px;align-items:center;font-size:14px}
+.links a{color:var(--muted);transition:color .2s}
+.links a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;transition:transform .15s,background .2s;border:1px solid transparent}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--text)}
+.btn-sm{padding:6px 14px;font-size:13px}
+
+.hero-body{padding:60px 0 40px}
+.kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent);letter-spacing:2px;margin-bottom:18px}
+h1{font-size:clamp(36px,6vw,64px);font-weight:900;line-height:1.1;letter-spacing:-1.5px}
+h1 .hl{color:var(--accent)}
+.lead{max-width:640px;margin:24px 0 32px;color:var(--muted);font-size:17px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero-meta{display:flex;gap:20px;flex-wrap:wrap;margin-top:40px;font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+.hero-meta span i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-inline-end:6px}
+
+.scan{margin-top:40px;padding:16px;background:var(--panel);border:1px solid var(--border);border-radius:12px}
+.scan-top{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.bars{display:flex;gap:3px;align-items:flex-end;height:60px}
+.bars i{flex:1;min-width:3px;background:linear-gradient(180deg,var(--accent),#0d3b1a);border-radius:2px 2px 0 0;animation:grow 1.2s ease-out backwards}
+.bars i:nth-child(3n){background:linear-gradient(180deg,var(--accent2),#0a2a5a)}
+.bars i:nth-child(5n){background:linear-gradient(180deg,var(--purple),#2a1a4a)}
+@keyframes grow{from{height:0}to{height:var(--h,40px)}}
+
+.ticker{overflow:hidden;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:14px 0;background:var(--panel)}
+.ticker-track{display:flex;gap:40px;animation:scroll 28s linear infinite;white-space:nowrap}
+.ticker-group{display:flex;gap:40px}
+.ticker span{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:2px}
+.ticker .fa{color:var(--accent)}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+section{padding:80px 0}
+.sec-label{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent);letter-spacing:2px;margin-bottom:12px}
+h2{font-size:clamp(26px,4vw,40px);font-weight:800;letter-spacing:-1px;margin-bottom:16px}
+.sec-intro{color:var(--muted);max-width:640px;margin-bottom:40px}
+
+.grid{display:grid;gap:20px}
+.grid-3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:26px;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.card h3{font-size:18px;margin-bottom:8px}
+.card p{color:var(--muted);font-size:14px}
+.card .tag{display:inline-block;margin-top:12px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:1px}
+.icon{width:40px;height:40px;border-radius:10px;background:var(--panel);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;margin-bottom:14px;font-size:20px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:40px 0}
+.stat{background:var(--card);padding:24px;text-align:center}
+.stat b{display:block;font-size:36px;font-weight:900;color:var(--accent)}
+.stat span{display:block;font-size:13px;margin-top:4px}
+.stat em{display:block;font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:6px;letter-spacing:1px}
+
+.arch{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.9;color:var(--muted)}
+.arch .k{color:var(--accent)}
+.arch .v{color:var(--text)}
+
+.run{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:26px}
+.run pre{background:#0d1117;border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--text);margin:12px 0}
+
+footer{border-top:1px solid var(--border);padding:40px 0;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer .mono{font-family:'IBM Plex Mono',monospace}
+
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
+.reveal.in{opacity:1;transform:none}
+
+@media(max-width:720px){
+  .links{display:none}
+  .hero-meta{gap:10px}
+}
+</style>
+</head>
+<body>
+<div class="util"><div class="wrap util-in">
+  <span class="mono">GITHUB.COM/K473NM/RAKHSH</span>
+  <span class="util-mid">MODULAR AI AGENT · v0.3</span>
+  <span class="util-status"><i></i>OPEN SOURCE</span>
+</div></div>
+
+<header class="hero">
+  <div class="wrap nav">
+    <a class="logo" href="#top">RAKHSH<em>/agent</em></a>
+    <nav class="links">
+      <a href="#features">ویژگی‌ها</a>
+      <a href="#methods">روش‌ها</a>
+      <a href="#arch">معماری</a>
+      <a href="#run">اجرا</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/k473nm/rakhsh" target="_blank" rel="noopener">گیت‌هاب</a>
+    </nav>
+  </div>
+  <div class="wrap hero-body" id="top">
+    <p class="kicker">// 01 — MODULAR AI AGENT</p>
+    <h1>عاملی که <span class="hl">خودش یاد می‌گیرد</span><br>و به مدل زبانی وابسته نیست.</h1>
+    <p class="lead">RAKHSH یک عامل هوش مصنوعی ماژولار است. هستهٔ آن مستقل از مدل‌های زبانی کار می‌کند؛ مدل‌ها فقط ماژول‌های کمکی قابل تعویض هستند. چهار روش مکمل یادگیری، اتصالات واقعی و دروازهٔ تأیید انسانی.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/k473nm/rakhsh" target="_blank" rel="noopener">دیدن کد در گیت‌هاب ←</a>
+      <a class="btn btn-ghost" href="#run">اجرای محلی</a>
+    </div>
+    <div class="hero-meta">
+      <span><i></i>PYTHON · FASTAPI</span>
+      <span><i></i>PYTORCH</span>
+      <span><i></i>DESKTOP GUI</span>
+      <span><i></i>OPEN SOURCE</span>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="scan">
+      <div class="scan-top"><span>SCAN_001 / 4 METHODS</span><span id="sr">SCANNING…</span><span id="sc">— BARS</span></div>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+</header>
+
+<div class="ticker"><div class="ticker-track">
+  <div class="ticker-group"><span>PYTORCH</span><span>SCIKIT-LEARN</span><span>GYMNASIUM</span><span>FASTAPI</span><span class="fa">یادگیری عصبی</span><span class="fa">برنامه‌ریزی قانون‌محور</span><span>DEEPSEEK</span><span class="fa">رابط گرافیکی</span><span>OPEN SOURCE</span></div>
+  <div class="ticker-group"><span>PYTORCH</span><span>SCIKIT-LEARN</span><span>GYMNASIUM</span><span>FASTAPI</span><span class="fa">یادگیری عصبی</span><span class="fa">برنامه‌ریزی قانون‌محور</span><span>DEEPSEEK</span><span class="fa">رابط گرافیکی</span><span>OPEN SOURCE</span></div>
+</div></div>
+
+<main>
+  <div class="wrap">
+    <ul class="stats">
+      <li class="stat reveal"><b>۴</b><span>روش یادگیری مکمل</span><em>LEARNING METHODS</em></li>
+      <li class="stat reveal"><b>۳</b><span>اتصال فعال (GitHub, Telegram, DeepSeek)</span><em>CONNECTORS</em></li>
+      <li class="stat reveal"><b>۱۶</b><span>تست قبول</span><em>TESTS PASSING</em></li>
+      <li class="stat reveal"><b>۱</b><span>پنجرهٔ دسکتاپ</span><em>DESKTOP GUI</em></li>
+    </ul>
+
+    <section id="features">
+      <div class="sec-label reveal">02 — FEATURES</div>
+      <h2 class="reveal">چه چیزی رخش را متفاوت می‌کند</h2>
+      <p class="sec-intro reveal">هستهٔ مستقل، یادگیری چندگانه، اتصالات واقعی و کنترل انسانی.</p>
+      <div class="grid grid-3">
+        <div class="card reveal"><div class="icon">🧠</div><h3>هسته مستقل از LLM</h3><p>مدل‌های زبانی فقط ماژول‌های کمکی هستند و قابل تعویض. هسته بدون آن‌ها هم کار می‌کند.</p><span class="tag">CORE</span></div>
+        <div class="card reveal"><div class="icon">📈</div><h3>یادگیری عصبی (PyTorch)</h3><p>vectorizer هش n-gram کاراکتری بدون tokenizer خارجی. ضبط تجربه و پیش‌بینی موفقیت.</p><span class="tag">PHASE 2</span></div>
+        <div class="card reveal"><div class="icon">🎮</div><h3>یادگیری محیطی (RL)</h3><p>با Gymnasium و Stable-Baselines3؛ کاربر خودش اجرا می‌کند.</p><span class="tag">PLANNED</span></div>
+        <div class="card reveal"><div class="icon">📊</div><h3>Scikit-learn</h3><p>طبقه‌بندی intent و پیش‌بینی با مدل‌های کلاسیک.</p><span class="tag">PHASE 4</span></div>
+        <div class="card reveal"><div class="icon">🔌</div><h3>اتصالات واقعی</h3><p>GitHub (خواندن), Telegram (گزارش), DeepSeek (کمک‌کننده).</p><span class="tag">CONNECTORS</span></div>
+        <div class="card reveal"><div class="icon">🛡️</div><h3>دروازهٔ تأیید انسانی</h3><p>عملیات حساس فقط با تأیید صریح انسان اجرا می‌شوند.</p><span class="tag">SAFETY</span></div>
+      </div>
+    </section>
+
+    <section id="methods">
+      <div class="sec-label reveal">03 — METHODS</div>
+      <h2 class="reveal">چهار روش مکمل</h2>
+      <p class="sec-intro reveal">PyTorch، RL، Scikit-learn و برنامه‌ریزی Python در کنار هم.</p>
+      <div class="grid grid-2">
+        <div class="card reveal"><h3>PyTorch — یادگیری عصبی</h3><p>MLP با vectorizer هش n-gram. آموزش، ذخیره/بارگذاری مدل، ضبط تجربه.</p></div>
+        <div class="card reveal"><h3>RL (Gymnasium/SB3) — یادگیری محیطی</h3><p>عامل در محیط تمرین می‌کند؛ کاربر خودش اجرا می‌کند.</p></div>
+        <div class="card reveal"><h3>Scikit-learn — یادگیری کلاسیک</h3><p>طبقه‌بندی و پیش‌بینی با مدل‌های ساده و سریع.</p></div>
+        <div class="card reveal"><h3>برنامه‌ریزی Python — قانون‌محور</h3><p>بدون LLM: تصمیم بر اساس قوانین و داده.</p></div>
+      </div>
+    </section>
+
+    <section id="arch">
+      <div class="sec-label reveal">04 — ARCHITECTURE</div>
+      <h2 class="reveal">معماری</h2>
+      <div class="arch reveal">
+        <div><span class="k">core/</span> <span class="v">orchestrator, planner, evaluator, approval gate</span></div>
+        <div><span class="k">connectors/</span> <span class="v">github, telegram, deepseek</span></div>
+        <div><span class="k">learning/</span> <span class="v">neural (PyTorch), experience recorder</span></div>
+        <div><span class="k">llm/</span> <span class="v">base interface, deepseek helper (OpenAI-compatible)</span></div>
+        <div><span class="k">api/</span> <span class="v">FastAPI + dashboard</span></div>
+        <div><span class="k">desktop.py</span> <span class="v">native window (pywebview) or browser</span></div>
+      </div>
+    </section>
+
+    <section id="run">
+      <div class="sec-label reveal">05 — RUN</div>
+      <h2 class="reveal">اجرای محلی</h2>
+      <div class="run reveal">
+        <pre>cd rakhsh-work
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python desktop.py</pre>
+        <p style="color:var(--muted);font-size:14px;margin-top:12px">برای مدل قوی محلی، Ollama را نصب کنید و یک مدل بزرگ pull کنید:</p>
+        <pre>ollama pull deepseek-r1:32b
+export DEEPSEEK_BASE_URL=http://localhost:11434/v1
+export DEEPSEEK_MODEL=deepseek-r1:32b</pre>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer><div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;width:100%">
+  <span>© RAKHSH — open source</span>
+  <span class="mono">BUILT BY HAND / NO TEMPLATE</span>
+  <a href="https://github.com/k473nm/rakhsh" target="_blank" rel="noopener">github.com/k473nm/rakhsh ↑</a>
+</div></footer>
+
+<script>
+const bars=document.getElementById('bars');
+for(let i=0;i<48;i++){const b=document.createElement('i');b.style.setProperty('--h',(10+Math.random()*50)+'px');b.style.animationDelay=(i*0.02)+'s';bars.appendChild(b);}
+const sr=document.getElementById('sr'),sc=document.getElementById('sc');
+setTimeout(()=>{sr.textContent='COMPLETE';sc.textContent='48 BARS';},1400);
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in');}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(e=>io.observe(e));
+</script>
+</body>
+</html>
