@@ -12,6 +12,7 @@ class TaskStatus(str, Enum):
     pending = "pending"
     ready = "ready"
     running = "running"
+    pending_approval = "pending_approval"
     done = "done"
     failed = "failed"
     skipped = "skipped"
@@ -22,7 +23,7 @@ class Task(BaseModel):
     goal_id: int
     title: str = Field(..., min_length=1, max_length=200)
     description: str = ""
-    tool: Optional[str] = None  # connector/tool name to invoke
+    tool: Optional[str] = None
     params: dict[str, Any] = Field(default_factory=dict)
     status: TaskStatus = TaskStatus.pending
     depends_on: list[int] = Field(default_factory=list)
@@ -31,7 +32,12 @@ class Task(BaseModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
-    def mark(self, status: TaskStatus, result: Optional[str] = None, error: Optional[str] = None) -> None:
+    def mark(
+        self,
+        status: TaskStatus,
+        result: Optional[str] = None,
+        error: Optional[str] = None,
+    ) -> None:
         self.status = status
         if result is not None:
             self.result = result
