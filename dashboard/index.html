@@ -23,11 +23,31 @@ button:disabled{opacity:.55;cursor:wait}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1728;padding:12px;border-radius:9px;direction:ltr;text-align:left}
 .status{color:#00d4ff;font-size:.9rem}
 .empty{color:#9fb1c6;padding:10px 0}
+#chatLog{height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:10px;background:#0b1728;border-radius:10px}
+.message{max-width:88%;padding:10px 13px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+.message.user{align-self:flex-start;background:#16445a}
+.message.assistant{align-self:flex-end;background:#1a2b43}
+.chat-form{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.chat-form textarea{margin:0;min-height:48px;resize:vertical}
+.chat-form button{min-height:48px}
 </style>
 </head>
 <body>
 <h1>RAKHSH — رخش</h1>
-<p class="subtitle">داشبورد مدیریت هدف‌ها و تأیید عملیات</p>
+<p class="subtitle">دستیار مکالمه‌ای و عامل چندابزاری شخصی</p>
+
+<section class="card">
+  <h2>گفت‌وگو با رخش</h2>
+  <p class="meta">گفت‌وگوها در حافظه محلی رخش ذخیره می‌شوند. در این نسخه، چت فعال است اما اجرای عملیات از طریق پیام هنوز فعال نشده است.</p>
+  <div id="chatLog" aria-live="polite">
+    <div class="message assistant">سلام! من رخش هستم. چه کاری می‌توانم برایت انجام بدهم؟</div>
+  </div>
+  <form id="chatForm" class="chat-form">
+    <textarea id="chatInput" rows="2" maxlength="4000" placeholder="پیامت را بنویس…" required></textarea>
+    <button class="primary" id="chatSend" type="submit">ارسال</button>
+  </form>
+  <p id="chatStatus" class="status" role="status">برای پاسخ‌گویی، موتور Ollama باید در حال اجرا باشد.</p>
+</section>
 
 <section class="card">
   <h2>هدف جدید</h2>
@@ -52,6 +72,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1728;padding:12px;
 
 <script>
 const $ = (id) => document.getElementById(id);
+const sessionId = (() => {
+  const key = "rakhsh-chat-session";
+  let value = sessionStorage.getItem(key);
+  if (!value) {
+    value = (crypto.randomUUID ? crypto.randomUUID() : "session-" + Date.now()).replace(/-/g, "");
+    sessionStorage.setItem(key, value);
+  }
+  return value;
+})();
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -59,11 +88,42 @@ async function api(path, options = {}) {
     ...options
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.detail || "درخواست ناموفق بود");
-  }
+  if (!response.ok) throw new Error(data.detail || "درخواست ناموفق بود");
   return data;
 }
+
+function addChatMessage(role, content) {
+  const bubble = document.createElement("div");
+  bubble.className = "message " + role;
+  bubble.textContent = content;
+  $("chatLog").append(bubble);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+}
+
+$("chatForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = $("chatInput").value.trim();
+  if (!message) return;
+
+  addChatMessage("user", message);
+  $("chatInput").value = "";
+  $("chatSend").disabled = true;
+  $("chatStatus").textContent = "رخش در حال فکر کردن است…";
+  try {
+    const result = await api("/chat/messages", {
+      method: "POST",
+      body: JSON.stringify({session_id: sessionId, message})
+    });
+    addChatMessage("assistant", result.reply);
+    $("chatStatus").textContent = "پاسخ دریافت شد.";
+  } catch (error) {
+    addChatMessage("assistant", "فعلاً نتوانستم پاسخ بدهم: " + error.message);
+    $("chatStatus").textContent = "اتصال مدل گفت‌وگو را بررسی کن.";
+  } finally {
+    $("chatSend").disabled = false;
+    $("chatInput").focus();
+  }
+});
 
 async function runGoal() {
   const title = $("title").value.trim();
@@ -109,7 +169,11 @@ async function loadApprovals() {
   try {
     const tasks = await api("/approvals");
     if (!tasks.length) {
-      container.innerHTML = '<p class="empty">هیچ عملیاتی در انتظار تأیید نیست.</p>';
+      container.textContent = "";
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "هیچ عملیاتی در انتظار تأیید نیست.";
+      container.append(empty);
       return;
     }
     container.replaceChildren();

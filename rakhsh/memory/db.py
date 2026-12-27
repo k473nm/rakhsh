@@ -48,6 +48,19 @@ def init_db() -> None:
             created_at TEXT NOT NULL
         )
         """))
+        conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS conversation_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """))
+        conn.execute(text("""
+        CREATE INDEX IF NOT EXISTS ix_conversation_session_id
+        ON conversation_messages(session_id, id)
+        """))
 
 
 def get_session():

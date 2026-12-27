@@ -7,16 +7,16 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from rakhsh.conversation.engine import ConversationEngine, ConversationError
 from rakhsh.core.goal import Goal
 from rakhsh.core.orchestrator import Orchestrator
+from rakhsh.memory.conversations import ConversationStore
 from rakhsh.memory.store import Store
 
-app = FastAPI(title="Rakhsh", version="0.2.0")
+app = FastAPI(title="Rakhsh", version="0.3.0")
 
-# Keep the development API local by default. Configure additional trusted
-# browser origins explicitly through RAKHSH_CORS_ORIGINS when needed.
 cors_origins = [
     origin.strip()
     for origin in os.getenv(
@@ -33,6 +33,8 @@ app.add_middleware(
 )
 
 store = Store()
+conversation_store = ConversationStore()
+conversation_engine = ConversationEngine()
 dashboard_dir = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "dashboard")
 )
@@ -55,9 +57,14 @@ class ApprovalIn(BaseModel):
     approved: bool
 
 
+class ChatMessageIn(BaseModel):
+    session_id: str = Field(min_length=8, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    message: str = Field(min_length=1, max_length=4000)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "version": "0.2.0"}
+    return {"status": "ok", "version": "0.3.0"}
 
 
 @app.get("/goals")
@@ -82,6 +89,23 @@ def get_goal(goal_id: int) -> dict[str, Any]:
         "goal": goal.model_dump(),
         "tasks": [task.model_dump() for task in tasks],
     }
+
+
+@app.post("/chat/messages")
+async def send_chat_message(payload: ChatMessageIn) -> dict[str, str]:
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="message cannot be blank")
+
+    conversation_store.add_message(payload.session_id, "user", message)
+    history = conversation_store.history(payload.session_id, limit=12)
+    try:
+        answer = await conversation_engine.reply(history)
+    except ConversationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    conversation_store.add_message(payload.session_id, "assistant", answer)
+    return {"session_id": payload.session_id, "reply": answer}
 
 
 @app.get("/approvals")

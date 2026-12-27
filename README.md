@@ -1,79 +1,70 @@
 # RAKHSH (رخش)
 
-Personal, modular, multi-service agent. The core is designed to work without an LLM: goal/task models, deterministic planning, connector interfaces, SQLite memory, execution tracking, and explicit approval for external side effects. LLMs may be added later as optional, replaceable helpers.
+Personal, modular, multi-service agent. The deterministic agent core remains separate from the optional conversational language model.
 
-> Current state: early MVP. Neural learning, reinforcement learning, statistical learning, Google integrations, and autonomous feedback learning are not implemented yet.
+> Current state: early MVP with a Persian chat interface. Neural learning, reinforcement learning, statistical learning, Google integrations, and autonomous feedback learning are not implemented yet.
 
-## MVP capabilities
+## Capabilities
 
+- Persian conversational chat through a local Ollama model
+- Persistent, session-scoped chat history in SQLite
 - Goal intake and rule-based task planning
-- Task execution through a connector registry
 - Read-only GitHub repository information and recent commits
 - Telegram reporting connector (sending requires explicit approval)
-- SQLite persistence for goals, tasks, and key/value memories
-- FastAPI endpoints and a small Persian dashboard
-- Pending-approval queue and explicit approve/reject endpoint
-- Pytest suite and GitHub Actions CI
+- FastAPI API and Persian dashboard with chat and approval queue
 
 ## Requirements
 
 - Python 3.11 or newer
 - Dependencies in `requirements.txt`
+- [Ollama](https://ollama.com/) for local language-model inference
 
-## Setup
-
-### Windows (PowerShell)
+## Setup (Windows PowerShell)
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+ollama pull qwen2.5:3b
 ```
 
-### macOS / Linux
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
+Ollama must be running locally. The default model is `qwen2.5:3b`; change it with `RAKHSH_CHAT_MODEL` if needed.
 
 ## Configuration
 
-Set only the integrations you intend to use.
-
-- `GITHUB_OWNER`: GitHub account or organization
-- `GITHUB_REPO`: repository name
-- `GITHUB_TOKEN`: optional token for private repositories or higher API limits
-- `TELEGRAM_BOT_TOKEN`: Telegram bot token
-- `TELEGRAM_CHAT_ID`: destination chat ID
+- `RAKHSH_CHAT_MODEL`: Ollama model name (default: `qwen2.5:3b`)
+- `RAKHSH_OLLAMA_URL`: Ollama base URL (default: `http://127.0.0.1:11434`)
+- `RAKHSH_CHAT_TIMEOUT`: request timeout in seconds (default: `90`)
 - `RAKHSH_DB`: SQLite database path (default: `rakhsh.db`)
 - `RAKHSH_HOST`: bind host (default: `127.0.0.1`)
 - `RAKHSH_CORS_ORIGINS`: comma-separated trusted browser origins
+- `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_TOKEN`: optional GitHub configuration
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: optional Telegram configuration
 
-Do not commit tokens or secrets. Use environment variables or a local, untracked `.env` file loaded by your own development environment.
+Chat is local by default: prompts are sent to the Ollama service configured above. Do not expose the API publicly; authentication and production security controls are not yet implemented.
 
 ## Run
 
-```bash
+```powershell
 python -m uvicorn rakhsh.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - Dashboard: http://127.0.0.1:8000/dashboard/
+- Chat API: `POST /chat/messages`
 - Health: http://127.0.0.1:8000/health
 - API docs: http://127.0.0.1:8000/docs
 
-## Approval workflow
+Example chat request:
 
-Sensitive connector actions are not executed automatically. The planner marks them as `pending_approval`.
+```json
+{
+  "session_id": "local-session-001",
+  "message": "سلام رخش، خودت را معرفی کن"
+}
+```
 
-- List pending actions: `GET /approvals`
-- Approve or reject one: `POST /tasks/{task_id}/approve`
-- JSON body: `{"approved": true}` or `{"approved": false}`
-
-The current development server binds to localhost by default. It has no user authentication and must not be exposed directly to the public internet. Before remote deployment, add authentication, CSRF protections where applicable, secret management, rate limits, and a production-grade permission model.
+The current chat is conversational only. It does not execute external actions from natural-language messages. Existing goal execution and explicit approval routes remain separate.
 
 ## Tests
 
@@ -85,21 +76,20 @@ pytest -q
 
 ```text
 rakhsh/
-  api/          FastAPI application
-  connectors/   GitHub, Telegram, connector interface
-  core/         Goal, task, planner, orchestrator
-  evaluation/   Run metrics
-  memory/       SQLite persistence
-  security/     Approval policy
-dashboard/      Persian web dashboard
-tests/          Automated tests
+  api/             FastAPI application
+  conversation/    Local-model conversation engine
+  connectors/      GitHub, Telegram, connector interface
+  core/            Goal, task, planner, orchestrator
+  evaluation/      Run metrics
+  memory/           SQLite and conversation history
+  security/         Approval policy
+dashboard/           Persian dashboard and chat UI
+tests/               Automated tests
 ```
 
-## Roadmap
+## Next steps
 
-1. Stabilize orchestration, dependencies, persistence, and approval handling.
-2. Add integration tests with mocked external APIs.
-3. Add structured run history, retry policy, and observability.
-4. Add Google Calendar, then Drive and Gmail using official APIs and least-privilege scopes.
-5. Add classical ML and feedback evaluation.
-6. Explore neural and reinforcement learning only after reliable task execution and measurable training environments exist.
+1. Add safe conversation-to-intent routing without automatic external side effects.
+2. Connect conversation context to goal planning and task status summaries.
+3. Add classical ML and feedback evaluation.
+4. Explore neural and reinforcement learning only after reliable task execution and measurable training environments exist.
