@@ -1,25 +1,30 @@
 # RAKHSH (رخش)
 
-Personal, modular, multi-service agent. The deterministic agent core remains separate from the optional conversational language model.
+رخش یک عامل شخصی، ماژولار و چندابزاری است. هسته اجرایی پایتون مستقل از رابط وب و مدل زبانی نگه داشته شده تا هر بخش جداگانه قابل توسعه و تعویض باشد.
 
-> Current state: early MVP with a Persian chat interface. Neural learning, reinforcement learning, statistical learning, Google integrations, and autonomous feedback learning are not implemented yet.
+## وضعیت فعلی
 
-## Capabilities
+- رابط وب واکنش‌گرا با React و TypeScript
+- گفت‌وگوی فارسی از طریق مدل محلی Ollama
+- ذخیره تاریخچه مکالمه در SQLite و بازیابی آن پس از بارگذاری مجدد
+- ثبت هدف و مشاهده هدف‌های اخیر
+- صف تأیید عملیات حساس
+- نمایش وضعیت اتصال‌های GitHub و Telegram
+- API مبتنی بر FastAPI
 
-- Persian conversational chat through a local Ollama model
-- Persistent, session-scoped chat history in SQLite
-- Goal intake and rule-based task planning
-- Read-only GitHub repository information and recent commits
-- Telegram reporting connector (sending requires explicit approval)
-- FastAPI API and Persian dashboard with chat and approval queue
+یادگیری عصبی، یادگیری تقویتی، یادگیری ماشین کلاسیک و اتصال‌های Google هنوز در نقشه راه هستند و نباید به‌عنوان قابلیت تکمیل‌شده در نظر گرفته شوند.
 
-## Requirements
+## نیازمندی‌ها
 
-- Python 3.11 or newer
-- Dependencies in `requirements.txt`
-- [Ollama](https://ollama.com/) for local language-model inference
+- Python 3.11+
+- Node.js 20+
+- Ollama برای اجرای مدل مکالمه محلی
 
-## Setup (Windows PowerShell)
+## راه‌اندازی ویندوز
+
+### ۱. آماده‌سازی Python و مدل محلی
+
+در PowerShell و از پوشه اصلی مخزن:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -29,67 +34,91 @@ pip install -r requirements.txt
 ollama pull qwen2.5:3b
 ```
 
-Ollama must be running locally. The default model is `qwen2.5:3b`; change it with `RAKHSH_CHAT_MODEL` if needed.
+Ollama باید در پس‌زمینه در حال اجرا باشد.
 
-## Configuration
+### ۲. اجرای رابط وب در حالت توسعه
 
-- `RAKHSH_CHAT_MODEL`: Ollama model name (default: `qwen2.5:3b`)
-- `RAKHSH_OLLAMA_URL`: Ollama base URL (default: `http://127.0.0.1:11434`)
-- `RAKHSH_CHAT_TIMEOUT`: request timeout in seconds (default: `90`)
-- `RAKHSH_DB`: SQLite database path (default: `rakhsh.db`)
-- `RAKHSH_HOST`: bind host (default: `127.0.0.1`)
-- `RAKHSH_CORS_ORIGINS`: comma-separated trusted browser origins
-- `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_TOKEN`: optional GitHub configuration
-- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: optional Telegram configuration
-
-Chat is local by default: prompts are sent to the Ollama service configured above. Do not expose the API publicly; authentication and production security controls are not yet implemented.
-
-## Run
+یک ترمینال برای Backend:
 
 ```powershell
 python -m uvicorn rakhsh.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-- Dashboard: http://127.0.0.1:8000/dashboard/
-- Chat API: `POST /chat/messages`
-- Health: http://127.0.0.1:8000/health
-- API docs: http://127.0.0.1:8000/docs
+ترمینال دوم برای Frontend:
 
-Example chat request:
-
-```json
-{
-  "session_id": "local-session-001",
-  "message": "سلام رخش، خودت را معرفی کن"
-}
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-The current chat is conversational only. It does not execute external actions from natural-language messages. Existing goal execution and explicit approval routes remain separate.
+سپس آدرس توسعه Vite را باز کن:
 
-## Tests
+http://127.0.0.1:5173
 
-```bash
-pytest -q
+### ۳. ساخت نسخه یکپارچه
+
+```powershell
+cd frontend
+npm install
+npm run build
+cd ..
+python -m uvicorn rakhsh.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-## Architecture
+بعد از ساخت، رابط وب از این آدرس در دسترس است:
+
+http://127.0.0.1:8000/
+
+## پیکربندی
+
+- `RAKHSH_CHAT_MODEL`: مدل Ollama (پیش‌فرض `qwen2.5:3b`)
+- `RAKHSH_OLLAMA_URL`: نشانی Ollama (پیش‌فرض `http://127.0.0.1:11434`)
+- `RAKHSH_CHAT_TIMEOUT`: مهلت پاسخ مدل برحسب ثانیه (پیش‌فرض ۹۰)
+- `RAKHSH_DB`: مسیر پایگاه داده SQLite (پیش‌فرض `rakhsh.db`)
+- `RAKHSH_HOST`: میزبان API (پیش‌فرض `127.0.0.1`)
+- `RAKHSH_CORS_ORIGINS`: مبدأهای مجاز مرورگر، جداشده با کاما
+- `GITHUB_OWNER` و `GITHUB_REPO`: مخزن هدف
+- `GITHUB_TOKEN`: توکن GitHub در صورت نیاز
+- `TELEGRAM_BOT_TOKEN` و `TELEGRAM_CHAT_ID`: تنظیمات تلگرام
+
+## APIهای اصلی
+
+- `GET /health`
+- `GET /goals` و `POST /goals`
+- `POST /chat/messages`
+- `GET /chat/history/{session_id}`
+- `GET /approvals`
+- `POST /tasks/{task_id}/approve`
+- `GET /connectors`
+- مستندات تعاملی: `/docs`
+
+## معماری
 
 ```text
-rakhsh/
-  api/             FastAPI application
-  conversation/    Local-model conversation engine
-  connectors/      GitHub, Telegram, connector interface
-  core/            Goal, task, planner, orchestrator
-  evaluation/      Run metrics
-  memory/           SQLite and conversation history
-  security/         Approval policy
-dashboard/           Persian dashboard and chat UI
-tests/               Automated tests
+frontend/           React + TypeScript + Vite
+dashboard/          داشبورد ساده پشتیبان
+rakhsh/api/         FastAPI و APIهای وب
+rakhsh/conversation/موتور مکالمه محلی
+rakhsh/core/        هدف، وظیفه، برنامه‌ریز و هماهنگ‌کننده
+rakhsh/connectors/  اتصال‌های سرویس‌ها
+rakhsh/memory/      حافظه SQLite و تاریخچه چت
+rakhsh/security/    سیاست تأیید عملیات حساس
+tests/              تست‌های خودکار
 ```
 
-## Next steps
+## امنیت و محدودیت‌ها
 
-1. Add safe conversation-to-intent routing without automatic external side effects.
-2. Connect conversation context to goal planning and task status summaries.
-3. Add classical ML and feedback evaluation.
-4. Explore neural and reinforcement learning only after reliable task execution and measurable training environments exist.
+- مدل مکالمه به‌صورت پیش‌فرض روی Ollama محلی اجرا می‌شود.
+- چت طبیعی در این نسخه به‌تنهایی مجاز به اجرای عملیات خارجی نیست.
+- عملیات حساس از مسیر تأیید صریح عبور می‌کنند.
+- API برای استفاده محلی تنظیم شده است. پیش از میزبانی عمومی، احراز هویت، مدیریت نشست امن، محدودسازی نرخ درخواست و سیاست‌های استقرار امن باید اضافه شوند.
+- کلیدها و توکن‌ها را در کد یا مخزن Git قرار نده.
+
+## تست‌ها
+
+```powershell
+pytest -q
+cd frontend
+npm run build
+```
