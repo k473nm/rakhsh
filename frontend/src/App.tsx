@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";\nimport type { FormEvent, ReactNode } from "react";
 import {
-  Activity, ArrowDown, ArrowUpLeft, Bot, Check, CheckCircle2, ChevronDown,
-  CircleHelp, Clock3, Command, Cpu, Github, LayoutDashboard, LoaderCircle,
-  Menu, MessageSquare, MoreHorizontal, Plus, Send, Settings2, ShieldCheck,
-  Sparkles, Workflow, X, XCircle, Zap
+  Activity, ArrowUpLeft, Bot, Check, CheckCircle2, CircleHelp, Command, Cpu,
+  Github, LayoutDashboard, LoaderCircle, Menu, MessageSquare, MoreHorizontal,
+  Plus, Send, Settings2, ShieldCheck, Sparkles, Workflow, X, XCircle, Zap
 } from "lucide-react";
 
 type Message = { role: "user" | "assistant"; content: string };
