@@ -146,7 +146,7 @@ async function loadConnectors() {
   try {
     const data = await api("/connectors");
     container.textContent = Object.entries(data)
-      .map(([name, value]) => name + ": " + (value.available ? "در دسترس" : "تنظیم‌نشده"))
+      .map(([name, value]) => name + ": " + (value.configured ? "پیکربندی‌شده" : "نیازمند تنظیمات"))
       .join("\n");
   } catch (error) {
     container.textContent = "خطا در بررسی اتصال‌ها: " + error.message;
