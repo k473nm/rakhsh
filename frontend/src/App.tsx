@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";\nimport type { FormEvent, ReactNode } from "react";
 import {
   Activity, ArrowDown, ArrowUpLeft, Bot, Check, CheckCircle2, ChevronDown,
   CircleHelp, Clock3, Command, Cpu, Github, LayoutDashboard, LoaderCircle,
@@ -346,7 +346,7 @@ function App() {
   );
 }
 
-function StatCard({icon,label,value,detail,tone}:{icon:React.ReactNode;label:string;value:string;detail?:string;tone?:string}) {
+function StatCard({icon,label,value,detail,tone}:{icon:ReactNode;label:string;value:string;detail?:string;tone?:string}) {
   return <div className="stat-card"><div className={`stat-icon ${tone||""}`}>{icon}</div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div>;
 }
 
