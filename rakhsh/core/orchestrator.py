@@ -1,84 +1,134 @@
-"""Orchestrator: runs a goal from intake to report."""
+"""Orchestrator: plans, executes, and records goal progress."""
 from __future__ import annotations
-
-import asyncio
-from typing import Any
 
 from rakhsh.core.goal import Goal, GoalStatus
 from rakhsh.core.planner import Planner
 from rakhsh.core.task import Task, TaskStatus
 from rakhsh.memory.store import Store
 from rakhsh.connectors import build_registry, get_connector
+from rakhsh.security.approval import requires_approval
 
 
 class Orchestrator:
-    def __init__(self, store: Store | None = None, planner: Planner | None = None) -> None:
+    def __init__(
+        self,
+        store: Store | None = None,
+        planner: Planner | None = None,
+    ) -> None:
         self.store = store or Store()
         self.planner = planner or Planner()
         self.registry = build_registry()
 
     async def run_goal(self, goal: Goal) -> Goal:
         goal = self.store.create_goal(goal)
-        goal.status = GoalStatus.planning
         self.store.update_goal_status(goal.id, GoalStatus.planning)
-        tasks = self.planner.plan(goal)
-        for t in tasks:
-            t.goal_id = goal.id
-            self.store.create_task(t)
-        tasks = self.store.list_tasks(goal.id)
 
-        goal.status = GoalStatus.running
+        planned_tasks = self.planner.plan(goal)
+        for task in planned_tasks:
+            task.goal_id = goal.id
+            self.store.create_task(task)
+
         self.store.update_goal_status(goal.id, GoalStatus.running)
+        await self._execute_ready_tasks(goal.id)
+        return self.store.get_goal(goal.id) or goal
 
-        results: list[str] = []
+    async def _execute_ready_tasks(self, goal_id: int) -> None:
+        tasks = self.store.list_tasks(goal_id)
+        by_id = {task.id: task for task in tasks}
+        failed = False
+        waiting_for_approval = False
+
         for task in tasks:
-            if task.depends_on:
-                deps = [self._task_by_id(t.id) for t in tasks if t.id in task.depends_on]
-                if any(d is None or d.status != TaskStatus.done for d in deps):
-                    task.mark(TaskStatus.skipped, error="dependency not done")
-                    self.store.update_task(task)
-                    continue
-            await self._run_task(task, goal)
+            if task.status not in {TaskStatus.pending, TaskStatus.ready}:
+                waiting_for_approval |= task.status == TaskStatus.pending_approval
+                failed |= task.status == TaskStatus.failed
+                continue
+
+            dependencies = [by_id.get(task_id) for task_id in task.depends_on]
+            if any(dependency is None for dependency in dependencies):
+                task.mark(TaskStatus.failed, error="unknown task dependency")
+                self.store.update_task(task)
+                failed = True
+                continue
+            if any(dependency.status != TaskStatus.done for dependency in dependencies):
+                # Keep the task ready so it can resume after an upstream
+                # approval or retry completes.
+                continue
+
+            if task.tool and requires_approval(task.tool):
+                task.mark(
+                    TaskStatus.pending_approval,
+                    error="waiting for explicit user approval",
+                )
+                self.store.update_task(task)
+                waiting_for_approval = True
+                continue
+
+            await self._run_task(task)
             self.store.update_task(task)
-            if task.result:
-                results.append(f"- {task.title}: {task.result}")
-            if task.status == TaskStatus.failed:
-                goal.status = GoalStatus.failed
-                break
+            failed |= task.status == TaskStatus.failed
 
-        if goal.status != GoalStatus.failed:
-            goal.status = GoalStatus.done
-        self.store.update_goal_status(goal.id, goal.status)
+        self._refresh_goal_status(goal_id, failed, waiting_for_approval)
 
-        tg = get_connector("telegram", self.registry)
-        if tg is not None and tg.available():
-            summary = "Rakhsh report\nGoal: " + goal.title + "\nStatus: " + goal.status.value + "\n" + "\n".join(results)
-            try:
-                await tg.run("send", {"text": summary})
-            except Exception as e:  # noqa: BLE001
-                self.store.remember("error", f"telegram report failed: {e}")
+    def _refresh_goal_status(
+        self,
+        goal_id: int,
+        had_failure: bool = False,
+        waiting_for_approval: bool = False,
+    ) -> None:
+        tasks = self.store.list_tasks(goal_id)
+        if any(task.status == TaskStatus.pending_approval for task in tasks):
+            status = GoalStatus.running
+        elif had_failure or any(task.status == TaskStatus.failed for task in tasks):
+            status = GoalStatus.failed
+        elif any(task.status in {TaskStatus.pending, TaskStatus.ready, TaskStatus.running} for task in tasks):
+            status = GoalStatus.running
+        else:
+            status = GoalStatus.done
+        self.store.update_goal_status(goal_id, status)
 
-        self.store.remember("last_goal", f"{goal.id}:{goal.title}:{goal.status.value}")
-        return goal
+    async def approve_task(self, task_id: int, approved: bool) -> Task:
+        task = self.store.get_task(task_id)
+        if task is None:
+            raise ValueError("task not found")
+        if task.status != TaskStatus.pending_approval:
+            raise ValueError("task is not waiting for approval")
 
-    async def _run_task(self, task: Task, goal: Goal) -> None:
-        task.status = TaskStatus.running
-        if not task.tool:
-            task.mark(TaskStatus.done, result="no tool; completed")
+        if not approved:
+            task.mark(TaskStatus.skipped, error="rejected by user")
+            self.store.update_task(task)
+            self._refresh_goal_status(task.goal_id)
+            return task
+
+        await self._run_task(task, explicitly_approved=True)
+        self.store.update_task(task)
+        await self._execute_ready_tasks(task.goal_id)
+        return self.store.get_task(task_id) or task
+
+    async def _run_task(self, task: Task, explicitly_approved: bool = False) -> None:
+        if task.tool and requires_approval(task.tool) and not explicitly_approved:
+            task.mark(TaskStatus.pending_approval, error="approval required")
             return
+
+        if not task.tool:
+            task.mark(
+                TaskStatus.failed,
+                error="planner produced a task without an executable tool",
+            )
+            return
+
         connector = get_connector(task.tool, self.registry)
         if connector is None:
-            task.mark(TaskStatus.failed, error=f"unknown tool: {task.tool}")
+            task.mark(TaskStatus.failed, error=f"unknown connector: {task.tool}")
             return
         if not connector.available():
-            task.mark(TaskStatus.failed, error=f"connector not available: {task.tool}")
+            task.mark(TaskStatus.failed, error=f"connector unavailable: {task.tool}")
             return
-        action = task.tool.split(".", 1)[1] if "." in task.tool else "run"
-        try:
-            out = await connector.run(action, task.params)
-            task.mark(TaskStatus.done, result=str(out)[:1000])
-        except Exception as e:  # noqa: BLE001
-            task.mark(TaskStatus.failed, error=str(e)[:500])
 
-    def _task_by_id(self, tid: int) -> Task | None:
-        return None
+        action = task.tool.split(".", 1)[1] if "." in task.tool else "run"
+        task.mark(TaskStatus.running)
+        try:
+            result = await connector.run(action, task.params)
+            task.mark(TaskStatus.done, result=str(result)[:1000])
+        except Exception as exc:  # noqa: BLE001
+            task.mark(TaskStatus.failed, error=str(exc)[:500])
