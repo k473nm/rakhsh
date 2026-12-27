@@ -105,10 +105,16 @@ async def decide_task_approval(
 
 @app.get("/connectors")
 def connectors() -> dict[str, Any]:
-    return {
-        name: {"available": connector.available()}
-        for name, connector in orchestrator.registry.items()
-    }
+    result: dict[str, Any] = {}
+    for name, connector in orchestrator.registry.items():
+        configured = connector.available()
+        if name == "github":
+            configured = bool(connector.owner and connector.repo)
+        result[name] = {
+            "available": connector.available(),
+            "configured": configured,
+        }
+    return result
 
 
 if __name__ == "__main__":

@@ -5,35 +5,156 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAKHSH Dashboard</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#0b1220;color:#e6edf3;margin:0;padding:24px}
-h1{margin:0 0 16px}
-.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:16px;margin:12px 0}
-input,textarea{width:100%;box-sizing:border-box;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:8px;padding:8px;margin:6px 0}
-button{background:#238636;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
-pre{white-space:pre-wrap;background:#0d1117;padding:12px;border-radius:8px;overflow:auto}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0a1628;color:#e8f1fb}
+*{box-sizing:border-box}
+body{max-width:920px;margin:0 auto;padding:24px}
+h1{margin:0 0 6px;color:#00d4ff}
+.subtitle{color:#9fb1c6;margin:0 0 24px}
+.card{background:#111f33;border:1px solid #263d58;border-radius:14px;padding:18px;margin:14px 0}
+input,textarea{width:100%;background:#0b1728;color:#e8f1fb;border:1px solid #304963;border-radius:9px;padding:11px;margin:7px 0;font:inherit}
+button{border:0;border-radius:9px;padding:9px 14px;cursor:pointer;font:inherit;font-weight:600}
+.primary{background:#00b9df;color:#041522}
+.approve{background:#176b52;color:#fff}
+.reject{background:#713c46;color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.task{border:1px solid #304963;border-radius:10px;padding:14px;margin:10px 0;background:#0c1a2c}
+.meta{color:#9fb1c6;font-size:.88rem;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1728;padding:12px;border-radius:9px;direction:ltr;text-align:left}
+.status{color:#00d4ff;font-size:.9rem}
+.empty{color:#9fb1c6;padding:10px 0}
 </style>
 </head>
 <body>
-<h1>RAKHSH — داشبورد</h1>
-<div class="card">
-  <h3>هدف جدید</h3>
-  <input id="title" placeholder="عنوان هدف">
-  <textarea id="desc" placeholder="توضیحات"></textarea>
-  <button onclick="runGoal()">اجرا</button>
-</div>
-<div class="card">
-  <h3>نتیجه</h3>
-  <pre id="out">—</pre>
-</div>
+<h1>RAKHSH — رخش</h1>
+<p class="subtitle">داشبورد مدیریت هدف‌ها و تأیید عملیات</p>
+
+<section class="card">
+  <h2>هدف جدید</h2>
+  <input id="title" maxlength="200" placeholder="عنوان هدف">
+  <textarea id="desc" rows="3" placeholder="توضیحات تکمیلی (اختیاری)"></textarea>
+  <button class="primary" id="run" onclick="runGoal()">ثبت و اجرا</button>
+  <p id="goalStatus" class="status" role="status"></p>
+  <pre id="out">هنوز هدفی اجرا نشده است.</pre>
+</section>
+
+<section class="card">
+  <h2>در انتظار تأیید</h2>
+  <p class="meta">عملیات دارای اثر خارجی تا زمان تأیید صریح اجرا نمی‌شوند.</p>
+  <div id="approvals"><p class="empty">در حال بارگذاری…</p></div>
+  <button class="primary" onclick="loadApprovals()">به‌روزرسانی</button>
+</section>
+
+<section class="card">
+  <h2>وضعیت اتصال‌ها</h2>
+  <div id="connectors" class="meta">در حال بررسی…</div>
+</section>
+
 <script>
-async function runGoal(){
-  const title=document.getElementById('title').value.trim();
-  const description=document.getElementById('desc').value.trim();
-  if(!title){alert('عنوان لازم است');return;}
-  const r=await fetch('/goals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,description})});
-  const d=await r.json();
-  document.getElementById('out').textContent=JSON.stringify(d,null,2);
+const $ = (id) => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    headers: {"Content-Type": "application/json"},
+    ...options
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || "درخواست ناموفق بود");
+  }
+  return data;
 }
+
+async function runGoal() {
+  const title = $("title").value.trim();
+  const description = $("desc").value.trim();
+  if (!title) {
+    $("goalStatus").textContent = "عنوان هدف را وارد کن.";
+    return;
+  }
+
+  $("run").disabled = true;
+  $("goalStatus").textContent = "در حال برنامه‌ریزی و اجرا…";
+  try {
+    const result = await api("/goals", {
+      method: "POST",
+      body: JSON.stringify({title, description})
+    });
+    $("out").textContent = JSON.stringify(result, null, 2);
+    $("goalStatus").textContent = "فرایند اولیه تمام شد؛ وضعیت وظایف را بررسی کن.";
+    await Promise.all([loadApprovals(), loadConnectors()]);
+  } catch (error) {
+    $("goalStatus").textContent = error.message;
+  } finally {
+    $("run").disabled = false;
+  }
+}
+
+async function decide(taskId, approved, button) {
+  button.disabled = true;
+  try {
+    await api("/tasks/" + encodeURIComponent(taskId) + "/approve", {
+      method: "POST",
+      body: JSON.stringify({approved})
+    });
+    await loadApprovals();
+  } catch (error) {
+    alert(error.message);
+    button.disabled = false;
+  }
+}
+
+async function loadApprovals() {
+  const container = $("approvals");
+  try {
+    const tasks = await api("/approvals");
+    if (!tasks.length) {
+      container.innerHTML = '<p class="empty">هیچ عملیاتی در انتظار تأیید نیست.</p>';
+      return;
+    }
+    container.replaceChildren();
+    for (const task of tasks) {
+      const item = document.createElement("article");
+      item.className = "task";
+      const heading = document.createElement("strong");
+      heading.textContent = task.title;
+      const detail = document.createElement("p");
+      detail.className = "meta";
+      detail.textContent = "وظیفه #" + task.id + " · ابزار: " + (task.tool || "نامشخص") +
+        (task.error ? "\n" + task.error : "");
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const yes = document.createElement("button");
+      yes.className = "approve";
+      yes.textContent = "تأیید و اجرا";
+      yes.addEventListener("click", () => decide(task.id, true, yes));
+      const no = document.createElement("button");
+      no.className = "reject";
+      no.textContent = "رد عملیات";
+      no.addEventListener("click", () => decide(task.id, false, no));
+      actions.append(yes, no);
+      item.append(heading, detail, actions);
+      container.append(item);
+    }
+  } catch (error) {
+    container.textContent = "خطا در دریافت درخواست‌ها: " + error.message;
+  }
+}
+
+async function loadConnectors() {
+  const container = $("connectors");
+  try {
+    const data = await api("/connectors");
+    container.textContent = Object.entries(data)
+      .map(([name, value]) => name + ": " + (value.configured ? "پیکربندی‌شده" : "نیازمند تنظیمات"))
+      .join("\n");
+  } catch (error) {
+    container.textContent = "خطا در بررسی اتصال‌ها: " + error.message;
+  }
+}
+
+loadApprovals();
+loadConnectors();
 </script>
 </body>
 </html>
