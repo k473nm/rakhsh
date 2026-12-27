@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -15,7 +17,7 @@ from rakhsh.core.orchestrator import Orchestrator
 from rakhsh.memory.conversations import ConversationStore
 from rakhsh.memory.store import Store
 
-app = FastAPI(title="Rakhsh", version="0.3.0")
+app = FastAPI(title="Rakhsh", version="0.4.0")
 
 cors_origins = [
     origin.strip()
@@ -64,7 +66,7 @@ class ChatMessageIn(BaseModel):
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "version": "0.3.0"}
+    return {"status": "ok", "version": "0.4.0"}
 
 
 @app.get("/goals")
@@ -108,6 +110,16 @@ async def send_chat_message(payload: ChatMessageIn) -> dict[str, str]:
     return {"session_id": payload.session_id, "reply": answer}
 
 
+@app.get("/chat/history/{session_id}")
+def get_chat_history(session_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{8,80}", session_id):
+        raise HTTPException(status_code=422, detail="invalid session_id")
+    return {
+        "session_id": session_id,
+        "messages": conversation_store.history(session_id, limit=100),
+    }
+
+
 @app.get("/approvals")
 def list_pending_approvals() -> list[dict[str, Any]]:
     return [task.model_dump() for task in store.list_pending_approvals()]
@@ -139,6 +151,17 @@ def connectors() -> dict[str, Any]:
             "configured": configured,
         }
     return result
+
+
+frontend_dist = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")
+)
+if os.path.isdir(frontend_dist):
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="web")
+else:
+    @app.get("/", include_in_schema=False)
+    def web_app_not_built() -> RedirectResponse:
+        return RedirectResponse(url="/dashboard/")
 
 
 if __name__ == "__main__":
